@@ -1,0 +1,39 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Раут · Расчёт лазерной резки</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:960px;background:#edf3f7;color:#132d43;font:16px/1.5 system-ui;padding:5vw 18px}header{color:#006684;font-weight:800;letter-spacing:2px}h1{font-size:clamp(26px,5vw,42px);margin:18px 0 4px;line-height:1.15}main{display:grid;grid-template-columns:1.2fr 1fr;gap:18px;margin:28px 0}form,section,details{background:white;border-radius:20px;padding:clamp(18px,3vw,32px)}section{background:#102f47;color:white}label{display:block;font-weight:600;margin-bottom:15px}input,button{font:inherit;border-radius:9px;padding:11px 14px}input{display:block;width:100%;border:1px solid #adc1cf;margin-top:5px}button{border:none;background:#dcebf1;color:#12364a;font-weight:650;cursor:pointer;margin:4px 0}button:first-of-type{background:#006b87;color:white}section button:first-of-type{background:#74ead6;color:#143247}output{display:block;color:#74ead6;font-size:clamp(26px,3.6vw,36px);font-weight:700;overflow-wrap:anywhere}pre{font:inherit;white-space:pre-wrap;border-top:1px solid #526979;padding-top:20px;user-select:all}small{display:block;color:#526879;margin-top:12px}#err{color:#a52814}summary{cursor:pointer;font-weight:bold}@media(max-width:680px){main{grid-template-columns:1fr}}[hidden]{display:none}
+</style>
+<header>РАУТ / МЕТАЛЛООБРАБОТКА</header><h1>Стоимость лазерной резки</h1>Предварительная оценка заказа по времени работы станка.
+<main><form novalidate>
+<label>Время резки, ч<input inputmode="decimal" placeholder="Например, 10"></label>
+<label>Ставка, ₽ за час<input inputmode="decimal" placeholder="1 000"></label>
+<label>Материал и другие расходы, ₽<input inputmode="decimal" value="0"></label>
+<label>Скидка на весь заказ, %<input inputmode="decimal" value="0"></label>
+<div id="err" role="alert"></div>
+<button>Рассчитать</button> <button type="reset">Сбросить</button>
+<small>Дробные значения можно вводить через запятую или точку. Цифры в примере учебные.</small>
+</form><section aria-live="polite">Итого со скидкой<output id="total">—</output>
+<p id="hint">Укажи время и ставку. Если других расходов и скидки нет, оставь нули.</p>
+<pre hidden id="bill"></pre><button hidden id="copy">Скопировать смету</button>
+</section></main>
+<details><summary>Как считается стоимость</summary><p>Время умножаем на ставку, прибавляем расходы и применяем скидку ко всей сумме. Итог округляем до копеек.</p>Пример расчёта для 10 часов при ставке 1 000 ₽, расходах 2 000 ₽ и скидке 10% даёт 10 800 ₽.</details>
+<script>
+const f=document.querySelector('form'), inputs=[...f.querySelectorAll('input')], money=n=>n.toLocaleString('ru-RU',{minimumFractionDigits:2,maximumFractionDigits:2})+' ₽';
+function clearResult(){total.textContent='—';bill.hidden=copy.hidden=true;bill.textContent=err.textContent='';hint.hidden=false;copy.textContent='Скопировать смету'}
+f.oninput=f.onreset=clearResult;
+f.onsubmit=e=>{
+e.preventDefault();clearResult();
+let v=[];
+for(let [i,x] of inputs.entries()){
+let s=x.value.trim().replace(/[,]/g,'.').replace(/[   ]/g,m=>m===' '?' ': ' ');
+if(/^\d{1,3}( \d{3})+(\.\d+)?$/.test(s))s=s.replaceAll(' ','');
+if(!/^\d+(\.\d{1,2})?$/.test(s)||+s>(i===3?100:1e9)||(i<2&&+s===0)){
+err.textContent=['Укажи время больше нуля.','Укажи ставку больше нуля.','Укажи расходы от нуля.','Укажи скидку от 0 до 100%.'][i]+' Введи число до двух знаков после запятой.';x.focus();return}
+v.push(Math.round(+s*100))}
+let [h,r,c,d]=v, base=BigInt(h)*BigInt(r)+BigInt(c)*100n, cents=(base*BigInt(10000-d)+500000n)/1000000n;
+if(cents>900000000000000n||base>90000000000000000n){err.textContent='Слишком большая сумма. Проверь время и ставку.';return}
+let sum=money(Number(cents)/100);
+hint.hidden=true;total.textContent=sum;bill.hidden=copy.hidden=false;
+bill.textContent=['Лазерная резка · предварительная смета',(h/100).toLocaleString('ru-RU')+' ч × '+money(r/100)+'/ч','Работа — '+money(h*r/10000),'Расходы — '+money(c/100),'До скидки — '+money(Number(base)/10000),'Скидка — '+(d/100).toLocaleString('ru-RU')+'%','Итого — '+sum].join('\n')
+};
+copy.onclick=async()=>{try{await navigator.clipboard.writeText(bill.textContent);copy.textContent='Смета скопирована'}catch{getSelection().selectAllChildren(bill);copy.textContent='Выбери «Копировать»'}}
+</script></html>
